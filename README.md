@@ -1,6 +1,6 @@
 # CROMA-Based Flood Mapping
 
-Code, split files and evaluation results for the manuscript **“Self-Supervised Flood Mapping Using CROMA-Based SAR–Optical Feature Integration and Cross-Regional Performance Evaluation”**, currently under review at *Remote Sensing* (MDPI).
+Code, split files and evaluation results for the manuscript **“Self-Supervised Flood Mapping Using CROMA-Based SAR–Optical Feature Integration and Cross-Regional Performance Evaluation”**
 
 ## Overview
 
