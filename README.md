@@ -1,70 +1,141 @@
-[README.md](https://github.com/user-attachments/files/35579516/README.md)
 # CROMA-Based Flood Mapping
 
-Code for the manuscript **“Self-Supervised Flood Mapping Using CROMA-Based SAR–Optical Feature Integration and Cross-Regional Performance Evaluation”**, currently under review at *Remote Sensing* (MDPI).
+Code, split files and evaluation results for the manuscript **“Self-Supervised Flood Mapping Using CROMA-Based SAR–Optical Feature Integration and Cross-Regional Performance Evaluation”**, currently under review at *Remote Sensing* (MDPI).
 
 ## Overview
 
-This repository compares three CROMA-based segmentation configurations with a UNet++ baseline for flood mapping using paired Sentinel-1 SAR and Sentinel-2 optical imagery from **Sen1Floods11**.
+The repository compares three CROMA-based segmentation configurations with a UNet++ baseline for flood mapping from paired Sentinel-1 SAR and Sentinel-2 optical imagery (**Sen1Floods11**). All four experiments use the same event-based split, the same preprocessing and the same training protocol.
 
-| Model | Encoder | Decoder |
+| Experiment | Encoder | Decoder |
 |---|---|---|
-| CROMA (frozen) | Frozen CROMA | Lightweight convolutional head |
-| CROMA (fine-tuned) | Fine-tuned CROMA | Lightweight convolutional head |
-| CROMA + UPerNet | Fine-tuned CROMA | UPerNet |
-| Baseline | MobileNetV2 | UNet++ |
+| `croma_frozen_light` | CROMA-Base (frozen) | Lightweight convolutional head |
+| `croma_full_light` | CROMA-Base (fine-tuned) | Lightweight convolutional head |
+| `croma_full_upernet` | CROMA-Base (fine-tuned) | UPerNet |
+| `unetpp_mobilenetv2` | MobileNetV2 | UNet++ (baseline) |
 
-## Dataset and preprocessing
+## Repository structure
 
-Sen1Floods11 is not included. Download it from the [official repository](https://github.com/cloudtostreet/Sen1Floods11) or its [Google Cloud Storage bucket](https://console.cloud.google.com/storage/browser/sen1floods11).
+```
+.
+├── train/
+│   ├── croma_frozen_light/      training script (weights/ and logs/ are added after training)
+│   ├── croma_full_light/
+│   ├── croma_full_upernet/
+│   └── unetpp_mobilenetv2/
+├── test/
+│   ├── evaluate.py              single evaluation script for all models
+│   └── results/<experiment>/    Test_Weak_Labels/, Test_Hand_Labels/, evaluation_info.json
+├── splits/                      JSON split files
+├── data/README.md               how to obtain and arrange the data
+├── tools/                       protocol and consistency checks
+├── requirements.txt
+└── LICENSE
+```
+
+- `train/<experiment>/logs/` holds the run outputs (`experiment_config.json`, `norm_stats.json`, `split_audit.json`, `history.csv`, `metrics_summary.csv`, `test_results.json`, figures, ...).
+- `train/<experiment>/weights/` holds the trained checkpoint `best_checkpoint.pth` (EMA weights of the epoch selected on validation); see [Trained weights](#trained-weights).
+- `test/results/<experiment>/` holds the output of `test/evaluate.py` (see [Evaluation](#evaluation)).
+
+## Data
+
+Sen1Floods11 is **not** included. See [`data/README.md`](data/README.md) for download instructions and the expected folder layout.
 
 - **Inputs:** Sentinel-1 VV/VH (2 channels) and Sentinel-2 (12 bands; Cirrus/B10 removed).
-- **Labels:** `S1OtsuLabelWeak`, generated using Otsu thresholding on Sentinel-1 VH.
-- **Patches:** 512 × 512 tiles are divided into four non-overlapping 256 × 256 patches.
-- **Normalization:** Per-channel statistics are calculated from valid training pixels only and reused for validation and test data.
-- **Label assessment:** In addition to evaluation against the Otsu-derived labels, results were also assessed against manually annotated labels; similar performance was observed.
+- **Labels:** `S1OtsuLabelWeak` (Otsu thresholding on Sentinel-1 VH).
+- **Patches:** each 512 × 512 tile is divided into four non-overlapping 256 × 256 patches (file suffix `_1`–`_4`).
+- **Normalization:** per-channel statistics are computed from valid training pixels only and reused for validation and test data.
+- **Hand-labeled chips:** additional evaluation uses the Sen1Floods11 hand-labeled chips listed in `splits/Evaluate Hand Label Data/` (`S1Hand256`, `S2Hand256`; reference masks from `S1OtsuLabelHand256`).
 
 ## Geographic split
 
-The same event-based split is used for all models.
+The same event-based split is used for all experiments. No event appears in more than one subset.
 
-| Subset | Events | Patches |
-|---|---|---:|
-| Train | Bolivia, Colombia, Ghana, Nigeria, Pakistan, Paraguay, Somalia, Spain, USA | 9,496 |
-| Validation | Sri Lanka | 760 |
-| Test | India, Mekong (Cambodia) | 7,280 |
+| Subset | Events | Patches | File |
+|---|---|---:|---|
+| Train | Bolivia, Colombia, Ghana, Nigeria, Pakistan, Paraguay, Somalia, Spain, USA | 9,496 | `splits/train.json` |
+| Validation | Sri Lanka | 760 | `splits/val.json` |
+| Test | India, Mekong (Cambodia) | 7,280 | `splits/test.json` |
 
-Split files are provided in `splits/` (`train.json`, `val.json`, `test.json`).
-
-## Repository contents
-
-- `croma_frozen_light_head.py` — frozen CROMA encoder with a lightweight decoder
-- `croma_full_light_head.py` — fine-tuned CROMA encoder with a lightweight decoder
-- `croma_full_upernet.py` — fine-tuned CROMA with UPerNet
-- `unetpp_mobilenetv2.py` — UNet++ baseline
-- `splits/` — event-based data split files
+Cross-regional evaluation uses the two test regions separately: Region 1 = India (1,868 patches, `splits/Evaluate Weak Label Data/region1_india.json`) and Region 2 = Mekong (5,412 patches, `splits/Evaluate Weak Label Data/region2_mekong.json`). Hand-labeled chips: `splits/Evaluate Hand Label Data/region1_india_hand.json` (272) and `region2_mekong_hand.json` (120). Split files use paths relative to the data root (see `data/README.md`).
 
 ## Setup
 
 ```bash
-git clone https://github.com/<username>/<repository>.git
-cd <repository>
+git clone https://github.com/elaheebrahimii/CROMA_SAR-Optical-Flood-Mapping.git
+cd CROMA_SAR-Optical-Flood-Mapping
 pip install -r requirements.txt
 ```
 
-Download the **CROMA-Base** checkpoint separately from the [official CROMA repository](https://github.com/antofuller/croma) / [Hugging Face](https://huggingface.co/antofuller/CROMA). The pretrained weights are not redistributed here.
+### Pretrained CROMA weights
 
-## Running the baseline
+The CROMA experiments start from the self-supervised **CROMA-Base** checkpoint (`CROMA_base.pt`). It is not redistributed here:
 
-Run from the directory containing `S1Weak256/`, `S2Weak256/`, and `S1OtsuLabelWeak256/`:
+- Code: https://github.com/antofuller/croma
+- Weights: https://huggingface.co/antofuller/CROMA/tree/main (file `CROMA_base.pt`)
+
+## Training
+
+Run from the data root (the folder that contains `S1Weak256/`, `S2Weak256/` and `S1OtsuLabelWeak256/`), with `REPO` pointing to this repository:
 
 ```bash
-python /path/to/repository/unetpp_mobilenetv2.py \
-  --train_json /path/to/repository/splits/train.json \
-  --val_json /path/to/repository/splits/val.json \
-  --test_json /path/to/repository/splits/test.json \
+# CROMA experiments (example: UPerNet head)
+python $REPO/train/croma_full_upernet/croma_full_upernet.py \
+  --croma_ckpt /path/to/CROMA_base.pt \
+  --train_json $REPO/splits/train.json \
+  --val_json   $REPO/splits/val.json \
+  --test_json  $REPO/splits/test.json \
+  --out_dir runs/croma_full_upernet
+
+# Baseline
+python $REPO/train/unetpp_mobilenetv2/unetpp_mobilenetv2.py \
+  --train_json $REPO/splits/train.json \
+  --val_json   $REPO/splits/val.json \
+  --test_json  $REPO/splits/test.json \
   --out_dir runs/unetpp_mobilenetv2
 ```
 
-For the CROMA scripts, run `python <script_name> --help` to see the available command-line arguments.
+Run `python <script> --help` for all options. The validation set is used for model and threshold selection; the test set is held out for final evaluation.
+
+## Evaluation
+
+One command evaluates one model on every evaluation set: the weakly labeled test regions (Region 1 India, Region 2 Mekong, and both pooled) and the hand-labeled chips.
+
+```bash
+python test/evaluate.py \
+  --checkpoint train/croma_full_upernet/weights/best_checkpoint.pth \
+  --data_root  /path/to/data \
+  --out_dir    test/results/croma_full_upernet
+```
+
+The same script is used for all four models; the architecture, normalization statistics and preprocessing are read from the checkpoint. Output:
+
+```
+<out_dir>/Test_Weak_Labels/   per_patch_metrics.csv, region_summary.csv, timing_per_patch.csv, figures/
+<out_dir>/Test_Hand_Labels/   per_patch_metrics.csv, region_summary.csv, timing_per_patch.csv, figures/
+<out_dir>/evaluation_info.json
+```
+
+Protocol, identical for every model:
+
+- The decision threshold is the arg-max of the validation IoU (grid 0.30-0.80, step 0.01) and is applied unchanged to all evaluation sets.
+- Only reference pixels equal to 0 or 1 count; pixels with invalid Sentinel-1/Sentinel-2 input are excluded as in training. Chips without any valid pixel stay in the tables and contribute no pixel.
+- Inference uses fp32, no test-time augmentation, one chip at a time.
+- Reported: IoU, F1, precision, recall, accuracy, specificity, FPR, FNR, MCC, kappa, a 95% bootstrap interval of the IoU over chips (1000 resamples), per-chip IoU statistics, false alarms on flood-free chips, a threshold-sensitivity diagnostic (never used for selection) and per-chip timing.
+
+Run `python test/evaluate.py --help` for all options (`--weak` / `--hand` replace the default region files, `--skip_weak` / `--skip_hand` restrict the sets).
+
+## Trained weights
+
+Trained checkpoints (`best_checkpoint.pth` of each experiment) are available on the [Releases page](https://github.com/elaheebrahimii/CROMA_SAR-Optical-Flood-Mapping/releases). Download the file for an experiment and place it in `train/<experiment>/weights/`. `latest_checkpoint.pth` (used only to resume training) is not published.
+
+## Consistency checks
+
+```bash
+python tools/check_protocol.py train/croma_frozen_light/logs train/croma_full_light/logs \
+  train/croma_full_upernet/logs train/unetpp_mobilenetv2/logs
+python tools/verify_experiment_scripts.py
+python tools/test_pipeline.py            # add --static_only to skip the runtime checks
+```
+
+The first command checks that all runs used identical split files, split sizes, normalization statistics and shared arguments; the second checks that the four training scripts implement one common protocol; the third runs static and runtime self-tests of the scripts and of the evaluation script.
 
