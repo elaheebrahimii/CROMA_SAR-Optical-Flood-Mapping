@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: "If you use this code, please cite it as below."
+title: "Self-Supervised Flood Mapping Using CROMA-Based SAR-Optical Feature Integration and Cross-Regional Performance Evaluation"
+authors:
+  - family-names: "<FAMILY NAME>"
+    given-names: "<GIVEN NAME>"
+version: "1.0.0"
+date-released: "<YYYY-MM-DD>"
+url: "https://github.com/<USER>/croma-sar-optical-flood-mapping"

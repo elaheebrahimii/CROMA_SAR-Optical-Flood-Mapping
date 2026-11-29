@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+venv/
+.env
+
+# Data, weights and run outputs (large or machine-specific)
+data/*
+!data/README.md
+weights/
+outputs/
+runs/
+wandb/
+*.pt
+*.pth
+*.ckpt
+*.tif
+*.tiff
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
