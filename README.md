@@ -4,7 +4,7 @@ Code, split files and evaluation results for the manuscript **“Self-Supervised
 
 ## Overview
 
-The repository compares three CROMA-based segmentation configurations with a UNet++ baseline for flood mapping from paired Sentinel-1 SAR and Sentinel-2 optical imagery (**Sen1Floods11**). All four experiments use the same event-based split, the same preprocessing and the same training protocol.
+The repository compares three CROMA-based segmentation configurations with two UNet++ baselines (MobileNetV2 and ResNet-50 encoders) for flood mapping from paired Sentinel-1 SAR and Sentinel-2 optical imagery (**Sen1Floods11**). All five experiments use the same event-based split, the same preprocessing and the same training protocol.
 
 | Experiment | Encoder | Decoder |
 |---|---|---|
@@ -12,6 +12,7 @@ The repository compares three CROMA-based segmentation configurations with a UNe
 | `croma_full_light` | CROMA-Base (fine-tuned) | Lightweight convolutional head |
 | `croma_full_upernet` | CROMA-Base (fine-tuned) | UPerNet |
 | `unetpp_mobilenetv2` | MobileNetV2 | UNet++ (baseline) |
+| `unetpp_resnet50` | ResNet-50 | UNet++ (baseline) |
 
 ## Repository structure
 
@@ -21,7 +22,8 @@ The repository compares three CROMA-based segmentation configurations with a UNe
 │   ├── croma_frozen_light/      training script (weights/ and logs/ are added after training)
 │   ├── croma_full_light/
 │   ├── croma_full_upernet/
-│   └── unetpp_mobilenetv2/
+│   ├── unetpp_mobilenetv2/
+│   └── unetpp_resnet50/
 ├── test/
 │   ├── evaluate.py              single evaluation script for all models
 │   └── results/<experiment>/    Test_Weak_Labels/, Test_Hand_Labels/, evaluation_info.json
@@ -86,7 +88,7 @@ python $REPO/train/croma_full_upernet/croma_full_upernet.py \
   --test_json  $REPO/splits/test.json \
   --out_dir runs/croma_full_upernet
 
-# Baseline
+# Baselines (ResNet-50: add --encoder_name resnet50 and use --out_dir runs/unetpp_resnet50)
 python $REPO/train/unetpp_mobilenetv2/unetpp_mobilenetv2.py \
   --train_json $REPO/splits/train.json \
   --val_json   $REPO/splits/val.json \
@@ -107,7 +109,7 @@ python test/evaluate.py \
   --out_dir    test/results/croma_full_upernet
 ```
 
-The same script is used for all four models; the architecture, normalization statistics and preprocessing are read from the checkpoint. Output:
+The same script is used for all five models (it also evaluates `unetpp_resnet50` checkpoints); the architecture, normalization statistics and preprocessing are read from the checkpoint. Output:
 
 ```
 <out_dir>/Test_Weak_Labels/   per_patch_metrics.csv, region_summary.csv, timing_per_patch.csv, figures/
@@ -139,3 +141,9 @@ python tools/test_pipeline.py            # add --static_only to skip the runtime
 
 The first command checks that all runs used identical split files, split sizes, normalization statistics and shared arguments; the second checks that the four training scripts implement one common protocol; the third runs static and runtime self-tests of the scripts and of the evaluation script.
 
+## Citation
+
+citation details will be added after publication. When using the dataset or the pretrained model, please also cite:
+
+- Bonafilia et al., *Sen1Floods11: A Georeferenced Dataset to Train and Test Deep Learning Flood Algorithms for Sentinel-1*, CVPR Workshops, 2020.
+- Fuller, Millard and Green, *CROMA: Remote Sensing Representations with Contrastive Radar-Optical Masked Autoencoders*, NeurIPS, 2023.
